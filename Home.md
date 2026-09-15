@@ -1,41 +1,39 @@
 # JBroEngine 위키
 
-이 문서 묶음은 JBroEngine 이 **어떻게 생겼고, 왜 그렇게 생겼는지**를 설명한다.
-규칙의 원문은 [ProjectRule.md](https://github.com/taku7664/JBroEngine/blob/main/docs/ProjectRule.md)에, 결정의 기록은 [tasks/todo.md](https://github.com/taku7664/JBroEngine/blob/main/tasks/todo.md)의 Decisions 절에 있다.
-이 위키는 그 둘을 읽기 전에 그림을 잡는 용도이고, 둘과 어긋나면 원문이 맞다.
+JBroEngine 이 **어떻게 생겼고 왜 그렇게 생겼는지** 설명한다.
 
-본문에서 `D-42` 같은 표시는 Decisions 의 번호다. 그 결정이 왜 났는지 알고 싶으면 그 번호를 찾으면 된다.
+여기 적는 것은 잘 바뀌지 않는 것들이다. 모듈 경계, 오브젝트 모델, 참조 규칙, DLL ABI, 스크립트 API, 리플렉션 형식.
+**오늘 어디까지 됐고 다음에 뭘 하는지는 여기 없다.** 그건 [tasks/todo.md](https://github.com/taku7664/JBroEngine/blob/main/tasks/todo.md) 가 갖고 있고, 하루 단위로 움직인다.
+
+규칙의 원문은 [docs/ProjectRule.md](https://github.com/taku7664/JBroEngine/blob/main/docs/ProjectRule.md) 다. 이 위키와 어긋나면 원문이 맞다.
+본문의 `D-42` 같은 표시는 todo.md Decisions 의 번호다.
 
 ## 목차
 
-| 순서 | 문서 | 무엇을 설명하나 |
+| | 쪽 | 무엇 |
 |---|---|---|
-| 1 | [엔진 개요](01-Overview) | 이 엔진이 무엇이고 지금 어디까지 왔는지, 자주 나오는 용어 |
-| 2 | [모듈 구조](02-Module-Structure) | 모듈 열일곱 개의 역할, 의존 방향, 스크립트가 보는 층과 엔진만 보는 층 |
-| 3 | [오브젝트 모델](03-Object-Model) | `Canvas` · `GameObject` · 컴포넌트 · 레이어 · 시스템 · 서비스와 프레임 순서 |
-| 4 | [참조와 식별자](04-References-And-Ids) | `InstanceId`, `GameObjectHandle`, `Ref<T>`, `SafePtr`, `OwnerPtr` 를 언제 무엇에 쓰는가 |
-| 5 | [스크립트 경계](05-Script-Boundary) | 게임 DLL 이 호스트와 어떻게 만나는가. ABI, 로드 컨텍스트, 핫 리로드 |
-| 6 | [스크립트 API](06-Script-API) | C++ 스크립트가 쓸 수 있는 것 전부. 프렐류드, 훅, 핸들, 컴포넌트 필드, 서비스, 컨테이너 |
-| 7 | [리플렉션과 직렬화](07-Reflection) | `JBRO_FIELD`, `TypeDescriptor`, `PropertyInfo`, `ValueCodec`, `.jcanvas` 저장 |
-| 8 | [렌더링과 플랫폼](08-Rendering-And-Platform) | 렌더러의 패킷 수집, RHI 경계, 입력, 검증 레이어 |
-| 9 | [에디터](09-Editor) | 패널·커맨드·위젯·로컬라이징. 되돌리기가 어떻게 보장되는가 |
-| 10 | [JBroScript 문법](10-JBroScript-Syntax) | `.jscript` 언어의 사용자 문법. 확정된 것과 열린 것 |
-| 11 | [jbroc 컴파일러](11-Jbroc-Compiler) | `.jscript` 를 C++ 로 바꾸는 규칙. 타입체커·이미터·빌드 |
-| 12 | [설계 결정의 근거](12-Design-Decisions) | 방향을 정한 결정들을 주제별로 모아 "왜" 를 설명 |
-| 13 | [코딩 규칙](13-Coding-Rules) | 이름·네임스페이스·메모리·검증·커밋 규칙 요약 |
+| 1 | [엔진 개요](01-Overview) | 무엇을 만드는 물건인지, 자주 나오는 말 |
+| 2 | [모듈 구조](02-Module-Structure) | 모듈 열일곱, 의존 방향, 스크립트가 보는 층과 못 보는 층 |
+| 3 | [오브젝트 모델](03-Object-Model) | Canvas · GameObject · 컴포넌트 · 레이어 · 시스템, 그리고 프레임 한 번 |
+| 4 | [참조와 식별자](04-References-And-Ids) | 무엇을 가리킬 때 무엇을 쓰나 |
+| 5 | [스크립트 경계](05-Script-Boundary) | 게임 DLL 이 호스트와 만나는 자리. ABI 와 핫 리로드 |
+| 6 | [스크립트 API](06-Script-API) | C++ 스크립트가 쓸 수 있는 것 전부 |
+| 7 | [리플렉션과 직렬화](07-Reflection) | `JBRO_FIELD`, 타입 설명서, `.jcanvas` |
+| 8 | [렌더링과 플랫폼](08-Rendering-And-Platform) | 패킷 수집, RHI 경계, 입력 |
+| 9 | [에디터](09-Editor) | 패널·커맨드·위젯. 되돌리기를 지키는 규칙 |
+| 10 | [설계 결정의 근거](10-Design-Decisions) | 왜 그렇게 정했나. 버린 안까지 |
+| 11 | [코딩 규칙](11-Coding-Rules) | 이름·메모리·검증·커밋 |
 
 ## 처음이라면
 
-1. [엔진 개요](01-Overview)와 [오브젝트 모델](03-Object-Model)을 읽는다. 나머지는 이 둘 위에 서 있다.
-2. 스크립트를 쓸 거면 [스크립트 API](06-Script-API)만 있으면 된다. 엔진 내부는 몰라도 된다.
-3. 엔진 코드를 고칠 거면 [모듈 구조](02-Module-Structure)와 [참조와 식별자](04-References-And-Ids)를 먼저 보고,
-   [ProjectRule.md](https://github.com/taku7664/JBroEngine/blob/main/docs/ProjectRule.md) 를 옆에 두고 작업한다.
+[개요](01-Overview)와 [오브젝트 모델](03-Object-Model)만 읽으면 나머지가 그 위에 얹힌다.
+스크립트만 쓸 사람은 [스크립트 API](06-Script-API) 하나면 되고, 엔진 안을 고칠 사람은 [모듈 구조](02-Module-Structure)를 먼저 본다.
 
-## 이 문서의 상태 표시
+## 쓰지 않은 것
 
-코드에 이미 있는 것과 계획만 있는 것을 구분해서 적었다.
+**JBroScript(`.jscript`)와 컴파일러 `jbroc` 은 여기 없다.** 아직 한 줄도 구현하지 않았고 설계가 크게 바뀔 수 있다.
+위키에 문법표를 실어 두면 있는 물건처럼 읽힌다. 지금까지 정리한 것은
+[tasks/jbroscript-syntax.md](https://github.com/taku7664/JBroEngine/blob/main/tasks/jbroscript-syntax.md) 와
+[tasks/jbroc-rules.md](https://github.com/taku7664/JBroEngine/blob/main/tasks/jbroc-rules.md) 에 있다.
 
-- 아무 표시가 없으면 **코드에 있고 테스트가 있다.**
-- **[계획]** 은 문서로 정했지만 코드가 없다. JBroScript 언어 전체가 여기 속한다.
-- **[열림]** 은 아직 결정이 나지 않았다.
-- **[스텁]** 은 선언은 있는데 몸통이 비어 있다. `AssetSystem::Load` 가 그렇다.
+에셋 로드, 3D 렌더, 물리 충돌 해결처럼 **자리만 잡아 둔 것**은 해당 쪽에서 그렇다고 밝혀 적었다.

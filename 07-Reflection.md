@@ -5,19 +5,7 @@
 
 - 형식: `TypeDescriptor`(타입마다 한 장) + `PropertyInfo`(필드마다 한 장)
 - 생산자 1: C++ 매크로 `JBRO_FIELD`. 빌트인 컴포넌트와 지금의 C++ 스크립트가 쓴다
-- 생산자 2: `jbroc` 이 생성하는 코드 **[계획]**. JBroScript 가 쓴다
-
-## 기존 엔진에서 무엇이 문제였나
-
-새 설계는 기존 엔진의 `JPROP` 를 실측하고 나서 정했다. 요점만 적는다(자세한 것은 `tasks/jbroscript-plan.md` §2·§8.2).
-
-- 파서가 **정규식**이었다. `Array<Ref<T>>` 처럼 꺾쇠가 겹치면 누락되고, 주석 안의 `JPROP` 은 매치됐다. 누락은 경고로만 남아 빌드는 성공하고 그 필드만 인스펙터에서 사라졌다.
-- 필드의 진실이 소스가 아니라 **에디터가 만든 생성 파일**에 있었다. VS 에서 필드를 추가하고 빌드해도 에디터를 돌리기 전에는 존재하지 않았다.
-- 프로퍼티 명세에 주소 찾는 법이 둘(`Offset` 과 `GetFieldPtr`)이었고 어느 쪽이 유효한지 구조가 말해 주지 않았다.
-- 타입 집합이 18값 enum 으로 닫혀 있어 새 타입을 못 넣고 곁가지 필드를 달았다. 그 enum 의 `switch` 가 직렬화기 한 파일에만 여섯 벌 있었다.
-- 타입의 성질(enum 이름표, Ref 대상)이 프로퍼티에 붙어 있어 17칸 중 5칸이 대부분 빈칸이었다.
-
-C++26 리플렉션은 답이 아니었다. 이 툴체인(MSVC 14.51)에 없고, 있어도 전부 `consteval` 이라 런타임 표는 결국 생성해야 한다. `PropertyInfo` 설계는 그대로 필요하다.
+- 생산자 2: 자작 언어 JBroScript 의 컴파일러가 뱉는 코드. **아직 없다** — 계획은 `tasks/jbroscript-*.md` 에 있고 설계가 바뀔 수 있다
 
 ## 필드를 선언하는 법: JBRO_FIELD
 
@@ -217,7 +205,7 @@ struct TableOps
 | 빌트인 표 | 엔진 | `RegisterBuiltinComponentProperties2D()` / `3D()` 가 `JBRO_FIELD` 표를 이름으로 등록 | `PropertyRegistry::Builtin()` |
 | 스크립트 표 | 로드된 DLL | DLL 이 `RegisterScriptProperties<T>()` 로 등록. 모듈이 내려가면 `Clear()` | `PropertyRegistry::Script()` (호스트 것에 바인딩) |
 
-`PropertyRegistry::Lookup(typeName)` 이 두 군데를 찾아본다. 빌트인이 먼저다. 스크립트가 엔진 타입 이름을 덮지 못하게 하기 위해서다.
+`PropertyRegistry::Lookup(typeName)` 이 두 군데를 찾아본다. 빌트인을 먼저 보는 것은 스크립트가 엔진 타입 이름을 덮지 못하게 막으려는 것이다.
 
 ```cpp
 class PropertyRegistry final
@@ -277,3 +265,15 @@ bool LoadCanvasFile (Canvas& canvas, const char* path, CanvasFileError& error);
 `ReflectionFieldTests`(매크로와 이름 추출), `ReflectionShapeTests`(표 크기와 POD), `ReflectionCompoundTests`(구조체 안의 구조체·목록),
 `ReflectionContainerTests`(`ArrayOps`/`TableOps`), `PropertyRegistryTests`(보관함 둘), `BuiltinComponentPropertyTests`(빌트인 열 개),
 `YamlTests`·`ReflectedYamlTests`·`CanvasFileTests`(저장→로드→저장 동일성, 기존 엔진 `.jcanvas` 다섯 개 파싱).
+
+## 왜 이 모양이 됐나 — 기존 엔진의 JPROP
+
+이 형식은 기존 엔진의 `JPROP` 를 실제로 읽고 재 보고 나서 정했다. 거기서 아팠던 곳이 여기서는 없다(자세한 기록은 `tasks/jbroscript-plan.md` §2·§8.2).
+
+- 파서가 **정규식**이었다. `Array<Ref<T>>` 처럼 꺾쇠가 겹치면 누락되고, 주석 안의 `JPROP` 은 매치됐다. 누락은 경고로만 남아 빌드는 성공하고 그 필드만 인스펙터에서 사라졌다.
+- 필드의 진실이 소스가 아니라 **에디터가 만든 생성 파일**에 있었다. VS 에서 필드를 추가하고 빌드해도 에디터를 돌리기 전에는 존재하지 않았다.
+- 프로퍼티 명세에 주소 찾는 법이 둘(`Offset` 과 `GetFieldPtr`)이었고 어느 쪽이 유효한지 구조가 말해 주지 않았다.
+- 타입 집합이 18값 enum 으로 닫혀 있어 새 타입을 못 넣고 곁가지 필드를 달았다. 그 enum 의 `switch` 가 직렬화기 한 파일에만 여섯 벌 있었다.
+- 타입의 성질(enum 이름표, Ref 대상)이 프로퍼티에 붙어 있어 17칸 중 5칸이 대부분 빈칸이었다.
+
+C++26 리플렉션은 답이 아니었다. 이 툴체인(MSVC 14.51)에 없고, 있어도 전부 `consteval` 이라 런타임 표는 결국 생성해야 한다. `PropertyInfo` 설계는 그대로 필요하다.

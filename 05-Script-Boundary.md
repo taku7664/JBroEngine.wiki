@@ -158,7 +158,7 @@ template<typename T> bool RegisterScriptType();            // DLL 의 Load 안�
 ## 핫 리로드
 
 Windows 는 로드한 DLL 파일을 잠근다. 컴파일러가 출력 DLL 을 덮어쓸 수 있게 호스트는 **원본과 같은 디렉터리에 유일한 임시 복사본**
-(`원본경로.jbro.PID.순번.dll`)을 만들어 그것을 로드한다(D-39). 다른 임시 디렉터리로 옮기지 않는 이유는 의존 DLL 탐색 기준을 유지하기 위해서다.
+(`원본경로.jbro.PID.순번.dll`)을 만들어 그 사본을 로드한다(D-39). 다른 임시 디렉터리로 옮기면 의존 DLL 을 찾는 기준이 달라지므로 같은 자리에 둔다.
 로드 실패나 언로드 뒤에는 임시 파일과 네이티브 핸들 래퍼를 모두 정리한다.
 
 정상 언로드는 스크립트 인스턴스와 모듈 Context 를 먼저 정리한 뒤 운영체제 핸들을 해제한다. 재바인딩은 `SystemContext`·`ServiceContext`·Framework Context 를 전부 다시 한다.

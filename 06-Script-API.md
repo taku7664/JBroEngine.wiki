@@ -182,7 +182,7 @@ public:
 훅이 불리는 순서와 시점은 [오브젝트 모델](03-Object-Model)의 "스크립트도 컴포넌트다" 절에 있다.
 요점만 적으면, `OnCreate` 와 `OnStart` 는 첫 `OnUpdate` 와 같은 프레임에 그 앞에서 불리고, `OnFixedUpdate` 는 고정 스텝(기본 1/60초)마다 불린다.
 
-파생 타입은 반드시 `StaticTypeName()` 과 `GetTypeId()` 를 제공한다. 이름이 곧 타입 id 이고 저장 파일에 적히는 이름이다.
+파생 타입에는 `StaticTypeName()` 과 `GetTypeId()` 가 반드시 있어야 한다. 이름이 곧 타입 id 이고 저장 파일에 적히는 이름이다.
 기본 생성자가 있어야 한다. 풀 슬롯에 제자리 생성되기 때문이다.
 
 ## GameObjectHandle
@@ -428,7 +428,7 @@ float* Data();  float& operator[](std::size_t);
 
 ## 3D 프로젝트의 차이
 
-3D 프렐류드는 같은 경로 `<JBro/ScriptAPI.h>` 이고 `JBroFramework3D` 가 제공한다. 스크립트 베이스는 `GameScriptBase` 를 직접 쓴다(3D 충돌 훅이 아직 없다).
+3D 프렐류드도 경로는 `<JBro/ScriptAPI.h>` 로 같고, 그 경로를 내주는 쪽이 `JBroFramework3D` 다. 스크립트 베이스는 `GameScriptBase` 를 직접 쓴다(3D 충돌 훅이 아직 없다).
 서비스 Context 는 없다. 시스템도 서비스도 아직 없기 때문이다.
 
 | 컴포넌트 | 필드 |

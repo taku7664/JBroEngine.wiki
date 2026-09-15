@@ -76,10 +76,20 @@ ComponentBase
 훅 순서는 `OnAttached` → `OnCreate` → `OnStart` → (매 프레임) `OnFixedUpdate`… `OnUpdate` → `OnDestroy` → `OnDetached` 다.
 `OnCreate` 와 `OnStart` 는 **같은 프레임 안에서** 처음 `OnUpdate` 앞에 온다. 시작 훅이 한 프레임 늦게 보이면 안 된다.
 
-스크립트 실행 순서는 **레이어 합성 순서 → 오브젝트 계층(부모 먼저) → 컴포넌트 부착 순서**다(D-45).
+### 실행 순서
 
-> 지금 코드는 이 목록을 매 프레임 다시 세운다. 계약은 "더티 플래그로 지연 재구축" 인데 아직 그렇게 돼 있지 않다.
-> `tasks/todo.md` 의 Divergence Findings A1 에 적혀 있는 알려진 어긋남이다.
+스크립트가 불리는 차례는 **레이어 합성 순서 → 계층(부모 먼저) → 컴포넌트 부착 순서**다(D-45).
+
+세우는 방법은 이렇다. 먼저 뿌리 오브젝트를 레이어 순서로 줄 세우고, 같은 레이어면 `InstanceId` 로 가른다.
+그다음 뿌리마다 서브트리를 통째로 내려간다. 형제 서브트리가 섞이지 않고, 재귀 대신 스택을 쓰므로 계층이 깊어도 호출 스택을 먹지 않는다.
+
+**자식은 배열에 놓인 자리 그대로 내려간다.** 기존 엔진은 여기서 생성 순서로 다시 정렬했는데, 그 엔진에는 형제 자리를 바꾸는 길이 없어
+배열 자리가 곧 생성 순서였다. 이 엔진에는 `SetChildIndex` 가 있고 계층 패널에서 끌어 옮기면 그 자리가 움직인다 —
+정렬해 버리면 사용자가 옮겨 놓은 자리를 실행 순서가 무시한다. 아무도 옮기지 않았으면 결과는 기존 엔진과 같다.
+
+목록은 **바뀌었을 때만** 다시 세운다. `Canvas` 가 판번호(`GetScriptOrderRevision()`)를 들고 있고,
+`ScriptSystem::EnsureOrder` 가 그 번호를 지난번과 비교해 같으면 그대로 돌아간다.
+번호를 올리는 것은 스크립트 부착과 분리, `SetParent`, `SetChildIndex`, `SetComponentIndex`, 레이어 생성·파괴·이동이다.
 
 ## 레이어
 
@@ -94,7 +104,7 @@ ComponentBase
 
 블렌드·불투명도·공간(World/Screen)·패럴랙스·별도 합성 텍스처는 **2D 렌더 합성 상태**라 공통 `Layer` 에 없다.
 `JBroFramework2D` 의 `Layer2D` 가 갖고, 살아 있는 `Layer` 에 대해 **지연 생성**된다(D-41, D-46).
-공통 `Canvas` 에 수명 콜백을 달지 않기 위해서다. 죽은 레이어의 `Layer2D` 는 다음 접근 때 정리된다.
+공통 `Canvas` 에 수명 콜백을 달지 않으려고 이렇게 했다. 죽은 레이어의 `Layer2D` 는 다음 접근 때 정리된다.
 
 ## 시스템과 서비스
 
@@ -164,9 +174,8 @@ RenderWorld2D::EndFrame             정렬 키 (layerOrder, renderOrder, sourceI
 - **순회 중 생성**은 즉시 하되, 실행 목록에는 다음 프레임에 반영한다.
 - **순회 중 파괴**는 지연 큐에 넣고, 위 그림의 안전 지점 두 곳에서 `FlushPendingDestroy` 가 처리한다.
 - `Canvas` 가 순회 깊이 가드(`IterationGuard`)를 갖고 `IsIterating()` 으로 지금 순회 중인지 알려 준다.
-
-> 스크립트 훅을 부르는 루프 자체에는 아직 가드가 걸려 있지 않다(Divergence Findings A2).
-> 스크립트가 `OnUpdate` 안에서 자기나 형제를 지우면 즉시 파괴 경로로 들어갈 수 있다. 고칠 항목으로 적혀 있다.
+  `ForEach<T>` 와 `ForEachObject` 는 물론이고 `OnCreate`·`OnStart`·`OnUpdate`·`OnFixedUpdate`·`OnDestroy` 를 부르는 루프도 이 가드 안에서 돈다.
+  스크립트가 `OnUpdate` 에서 자기나 형제를 지워도 그 자리에서 메모리가 풀리지 않는다.
 
 ## 성능 계약
 

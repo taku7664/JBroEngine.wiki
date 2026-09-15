@@ -55,11 +55,11 @@ struct SpriteTransform2D { float linear[4]; float translation[2]; float depth; }
 struct SpriteSubmit      { SpriteTransform2D world; AssetHandle sprite; AssetHandle material; float tint[4]; };
 struct MeshSubmit        { Matrix4x4 world; AssetHandle mesh; AssetHandle material; };
 struct CameraParams      { Matrix4x4 view, projection; float clearColor[4]; Viewport viewport; AssetHandle postProcessProfile; };
-struct FrameTarget       { TextureHandle texture; Extent2D extent; };   // 텍스처를 줄 때는 크기도 준다
+struct FrameTarget       { TextureHandle texture; Extent2D extent; bool recordViews; };   // 텍스처를 줄 때는 크기도 준다
 ```
 
 스프라이트 변환이 `Matrix4x4` 가 아닌 이유는 D-54 다. 4x4 로 넘길 때 사라지던 것은 항상 같던 z 행과 w 행뿐이고, 인스턴스가 80B 에서 44B 로 줄었다.
-버텍스 셰이더는 `float4x4` 를 조립하지 않고 두 내적으로 위치를 만든다. `depth` 는 깊이 버퍼가 붙기 전까지 항상 0 이고, 자리를 비워 둔 것은 그때 ABI 를 다시 깨지 않기 위해서다.
+버텍스 셰이더는 `float4x4` 를 조립하지 않고 두 내적으로 위치를 만든다. `depth` 는 깊이 버퍼가 붙기 전까지 항상 0 이고, 지금 자리를 비워 두면 깊이 버퍼가 붙을 때 ABI 를 다시 깨지 않아도 된다.
 
 GPU 인스턴스 레이아웃과 정점 속성 오프셋은 손으로 적지 않는다. `offsetof` 로 끌어오고 `static_assert` 로 고정한다.
 
@@ -71,14 +71,18 @@ GPU 인스턴스 레이아웃과 정점 속성 오프셋은 손으로 적지 않
 ### 게임 뷰는 렌더 타깃 하나 차이다
 
 에디터에서 보는 화면과 실행해서 보는 화면이 달라지면 안 된다. 그래서 렌더 경로를 둘 만들지 않고 `BeginFrame` 의 **인자**로 타깃을 준다(D-63).
-게임 실행은 백버퍼로, 에디터는 프로젝트 해상도의 텍스처로 부른다. 에디터 UI 는 뷰를 다 기록한 뒤 `FrameOverlay` 로 같은 프레임 안에서 백버퍼에 얹는다.
+게임 실행은 백버퍼로, 에디터는 프로젝트 해상도의 텍스처로 부른다.
+
+게임 뷰 렌더는 **매 프레임 다시 켜야 한다**(D-63). `FrameTarget::recordViews` 가 거짓이면 그 프레임의 뷰를 기록하지 않는다.
+에디터의 게임 뷰 패널이 그려지지 않은 프레임에는 텍스처를 건드리지 않고, 다시 보일 때 마지막 그림에서 이어진다.
+그때 제출된 뷰는 버린 것이 아니라 그리지 않기로 한 것이라 `RendererFrameStats::skippedViewCount` 로 따로 센다. 에디터 UI 는 뷰를 다 기록한 뒤 `FrameOverlay` 로 같은 프레임 안에서 백버퍼에 얹는다.
 오버레이가 `false` 를 돌려주면 프레임을 버린다. 반쯤 그려진 UI 를 내보내지 않는다.
 
 정상 렌더 프레임 경로는 힙 할당·문자열 생성·`WaitIdle` 을 하지 않는다. 텍스처 업로드와 되읽기는 GPU 를 기다리므로 **프레임 안에서는 거절**한다.
 
 ### 셰이더
 
-`.hlsl` 원본과 컴파일된 DXIL 헤더(`*.generated.h`)를 함께 커밋한다. 빌드는 HLSL 을 컴파일하지 않는다. 클론에 셰이더 컴파일러가 없어도 빌드되기 위해서다.
+`.hlsl` 원본과 컴파일된 DXIL 헤더(`*.generated.h`)를 함께 커밋한다. 빌드는 HLSL 을 건드리지 않는다. 그래야 받아 간 사람 기계에 셰이더 컴파일러가 없어도 빌드된다.
 `.hlsl` 을 고치면 `Modules/JBroGraphics/Shaders/Compile.ps1` 로 헤더를 다시 만들어 함께 커밋한다.
 
 사용자 커스텀 포스트프로세스는 Shader Graph → Shader/Material 에셋 → `PostProcessProfile` 흐름으로 제공할 계획이다(D-33). 게임 스크립트에 Renderer·RHI·임의 GPU 콜백은 노출하지 않는다.
@@ -110,7 +114,7 @@ public:
 
 - **텍스처와 샘플러는 슬롯에 직접 묶는다**(D-61). 바인드 그룹도 바인들리스도 아니다. `SetTexture(slot, texture)` / `SetSampler(slot, sampler)` 이고 슬롯 번호가 곧 셰이더의 `t`/`s` 레지스터다.
   파이프라인이 개수를 미리 선언하고(`sampledTextureCount`, `samplerCount`), 선언한 자리를 비운 채 그리면 거절한다. 통과시키면 셰이더가 남의 디스크립터를 읽는다.
-- 디스크립터 링과 매 프레임 덮어쓰는 버퍼는 **프레임 슬롯마다 갈라 둔다**(D-61, D-66). 겹쳐 도는 프레임이 아직 읽는 자리를 덮지 않기 위해서다. 슬롯 수는 `GetFramesInFlight()` 에 묻는다.
+- 디스크립터 링과 매 프레임 덮어쓰는 버퍼는 **프레임 슬롯마다 갈라 둔다**(D-61, D-66). 겹쳐 도는 프레임이 아직 읽고 있는 자리를 덮어쓰면 안 되기 때문이다. 슬롯 수는 `GetFramesInFlight()` 에 묻는다.
 - RHI 는 정적 링크로 시작한다. 두 번째 Windows 백엔드가 실제로 생기면 DLL 로 올린다.
 
 ## 검증 레이어를 증거로 쓴다
@@ -145,7 +149,7 @@ public:
 
 ### 입력은 이벤트다
 
-매 프레임 읽어 가는 키 상태 배열이 아니라 **플랫폼이 이벤트로 모아 준다**(D-62). 폴링식은 한 프레임 안에 눌렀다 뗀 키와 글자 입력 순서가 사라지는데, 에디터의 텍스트 필드가 바로 그것을 필요로 한다.
+매 프레임 읽어 가는 키 상태 배열이 아니라 **플랫폼이 이벤트로 모아 준다**(D-62). 폴링식으로 읽으면 한 프레임 안에 눌렀다 뗀 키와 글자가 들어온 순서가 사라진다. 에디터의 텍스트 필드가 바로 그 순서를 쓴다.
 
 ```cpp
 enum class InputEventKind : std::uint8_t { KeyDown, KeyUp, Text, MouseMove, MouseButtonDown, MouseButtonUp, MouseWheel, FocusGained, FocusLost };
